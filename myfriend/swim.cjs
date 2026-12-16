@@ -57,7 +57,7 @@ async function swim(bot,path,alive,end){
  bot.clearControlStates()
  let i=0,stuck=0,closest=Infinity,tries=0,escape=false
  const tick=()=>bot.waitForTicks(1)
- console.log('水路',path.map(v=>v.toString()))
+ console.log('Water route',path.map(v=>v.toString()))
  for(let t=0;t<900&&alive();t++){
   const e=bot.entity,p=e.position,v=e.velocity,wet=e.isInWater
   if(t%40===0)console.log(p.toString(),wet,i,e.metadata[6]);if(!escape&&wet&&bot.oxygenLevel<=7){
@@ -67,7 +67,7 @@ async function swim(bot,path,alive,end){
   const q=path[i],d=q.minus(p),dy=d.y+.18
   const dist=Math.hypot(d.x,d.z)
   if(dist<.21&&Math.abs(dy)<.18){
-   console.log('通过',p.toString(),bot.oxygenLevel)
+   console.log('Waypoint reached',p.toString(),bot.oxygenLevel)
    closest=Infinity;stuck=0
    if(++i===path.length){
     bot.clearControlStates()
@@ -75,7 +75,7 @@ async function swim(bot,path,alive,end){
      bot.setControlState('jump',true)
      for(let j=0;j<60&&alive()&&bot.oxygenLevel<17;j++)await tick()
      bot.clearControlStates()
-     throw Error('已返回水面换气')
+     throw Error('Returned to the surface for air.')
     }
     return
    }
@@ -85,7 +85,7 @@ async function swim(bot,path,alive,end){
   if(remaining<closest-.035){closest=remaining;stuck=0}else stuck++
   if(stuck>38){
    const next=tries++<2&&route(bot,end,{surface:escape})
-   if(!next)throw Error('水路受阻')
+   if(!next)throw Error('Water route blocked.')
    path=next;i=0;closest=Infinity;stuck=0;continue
   }
   const dx=d.x-v.x*(wet?3:1),dz=d.z-v.z*(wet?3:1)
@@ -96,6 +96,6 @@ async function swim(bot,path,alive,end){
   bot.setControlState('jump',wet&&dy>v.y*4+.025)
   await tick()
  }
- throw Error('水道超时')
+ throw Error('Swimming timed out.')
 }
 module.exports={route,swim}

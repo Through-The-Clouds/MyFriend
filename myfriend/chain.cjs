@@ -33,7 +33,7 @@ module.exports=function chain(bot,seed,world,aim,end,support){
     }
     if(t>=second+13&&Math.hypot(s.vel.x,s.vel.z)<.02&&support(world.getBlock,p)){
      const score=p.distanceTo(end)+edge
-     if(!best||score<best.score)best={frames,angle:base+off,score,kind:'栅栏连跳'}
+     if(!best||score<best.score)best={frames,angle:base+off,score,kind:'Fence jump chain'}
      break
     }
    }

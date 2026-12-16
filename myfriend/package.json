@@ -5,7 +5,7 @@
     "prismarine-physics": "^1.11.1"
   },
   "scripts": {
-    "test": "node test-route.cjs && node test-tunnel.cjs && node test-course.cjs && node test-four.cjs && node test-exit.cjs && node test-air.cjs && node test-swim.cjs && node test-terrain.cjs",
+    "test": "node test-route.cjs && node test-tunnel.cjs && node test-course.cjs && node test-four.cjs && node test-exit.cjs && node test-air.cjs && node test-swim.cjs && node test-terrain.cjs && node test-commands.cjs",
     "postinstall": "node fix-water.cjs",
     "start": "node join.cjs"
   },

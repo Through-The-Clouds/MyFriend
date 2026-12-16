@@ -11,7 +11,7 @@ function get(pos){
 }
 const end=new Vec3(111.6488,78,90.36)
 bot.entity.position=new Vec3(116.24165636,77.5,90.46780293)
-for(const kind of ['潜行','跑跳']){
+for(const kind of ['sneak','sprint-jump']){
  const r=plan(bot,end,{get})
  console.log(r.kind,r.frames?.at(-1).pos)
  require('assert').strictEqual(r.kind,kind)

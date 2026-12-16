@@ -12,7 +12,7 @@ function support(get,p){
 function plan(bot,end,{align=true,sneak=false,jumpOnly=false,get=p=>bot.blockAt(p,false)}={}){
   const start=bot.entity.position
   const down=jumpOnly&&end.y<start.y-.01
-  if(down&&start.y-end.y>3.001)return {reason:'落差超过三格'}
+  if(down&&start.y-end.y>3.001)return {reason:'Drop exceeds three blocks.'}
   const cache=new Map()
   function getBlock(p){
     const key=p.floored().toString()
@@ -72,7 +72,7 @@ function plan(bot,end,{align=true,sneak=false,jumpOnly=false,get=p=>bot.blockAt(
         if(gain<.16||p.xzDistanceTo(start)>start.xzDistanceTo(end)+.35)return
         if(aim&&p.distanceTo(aim)>(brake?.85:.46))return
         const score=aim?-p.distanceTo(aim):gain-.025*t-(jumped && !jumpOnly ? .85 : 0)-Math.abs(angle-base)*.65
-        if(!best||score>best.score)best={frames,score,angle,dy:p.y-start.y,kind:jumped?(sprint?'跑跳':'跳跃'):sneak?'潜行':sprint?'疾跑':'步行'}
+        if(!best||score>best.score)best={frames,score,angle,dy:p.y-start.y,kind:jumped?(sprint?'sprint-jump':'jump'):sneak?'sneak':sprint?'sprint':'walk'}
         return
       }
     }
@@ -119,7 +119,7 @@ function plan(bot,end,{align=true,sneak=false,jumpOnly=false,get=p=>bot.blockAt(
         if(Math.abs(d.x)>Math.abs(d.z))a.z=q.z;else a.x=q.x
         if(a.distanceTo(start)>.36&&Math.min(Math.abs(d.x),Math.abs(d.z))>.32&&support(getBlock,a)){
           const walk=plan(bot,a,{align:false,get:getBlock,sneak:true})
-          if(walk.frames&&walk.kind==='潜行')return walk
+          if(walk.frames&&walk.kind==='sneak')return walk
         }
       }
       if(onFence&&q.y===start.y&&end.y<start.y&&getBlock(q.offset(0,-.51,0))?.name.endsWith('_fence')){
@@ -131,7 +131,7 @@ function plan(bot,end,{align=true,sneak=false,jumpOnly=false,get=p=>bot.blockAt(
         const rear=start.floored().offset(.5,0,.5).minus(d.normalize().scaled(.35))
         if(rear.distanceTo(start)>.20&&support(getBlock,rear)){
           const prep=plan(bot,rear,{align:false,get:getBlock,sneak:true})
-          if(prep.frames&&prep.kind==='潜行')return prep
+          if(prep.frames&&prep.kind==='sneak')return prep
         }
       }
       for(const off of [0,.025,-.025,.06,-.06]){
@@ -145,7 +145,7 @@ function plan(bot,end,{align=true,sneak=false,jumpOnly=false,get=p=>bot.blockAt(
     const mid=start.floored().offset(.5,.5,.5)
     if(start.distanceTo(mid)>.16){
       const prep=plan(bot,mid,{align:false,sneak:true,get:getBlock})
-      if(prep.frames&&prep.kind==='潜行'){
+      if(prep.frames&&prep.kind==='sneak'){
         const pos=prep.frames.at(-1).pos
         const entity={...bot.entity,position:pos,velocity:pos.clone().set(0,-.0784,0)}
         const jump=plan({...bot,entity},end,{align:false,jumpOnly:true,get:getBlock})
@@ -163,6 +163,6 @@ function plan(bot,end,{align=true,sneak=false,jumpOnly=false,get=p=>bot.blockAt(
     }
     if(jumpOnly||best&&best.score>.6)break
   }
-  return best||{reason:down?'没有找到4格内可落脚且能在目标高度停稳的下跳路线':'没有找到可安全停住的路线，请靠近下一个落点'}
+  return best||{reason:down?'No landing within four blocks where I can stop at the target height.':'No safe stopping point. Move closer to the next landing.'}
 }
 module.exports={plan,support}

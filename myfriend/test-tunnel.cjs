@@ -35,6 +35,6 @@ async function test(type){
  }
  const result=await navigate(bot,end,()=>true,()=>false)
  console.log(type,result,entity.position)
- if(result!=='到了！')process.exitCode=1
+ if(result!=='Arrived!')process.exitCode=1
 }
 ;(async()=>{for(const t of ['crawl','water','ladder'])await test(t)})()
