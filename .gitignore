@@ -12,3 +12,6 @@ test/server_*
 .DS_Store
 launcher_accounts.json
 data
+# MyFriend quick start and reproducible dependencies
+!/README.md
+!/myfriend/package-lock.json
