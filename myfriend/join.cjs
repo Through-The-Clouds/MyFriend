@@ -91,7 +91,15 @@ bot.on('physicsTick',()=>{
 })
 bot.on('death',()=>{stop();ready=false})
 const session=require('./session.cjs')(bot,owner,()=>mode,stop,run,say,visible)
-bot.on('chat',(name,msg)=>{if(name===owner){console.log(JSON.stringify({event:"owner_chat",time:Date.now(),text:msg}));session.chat(msg);session.dispatch(normalize(msg),say)}})
+bot.on('chat',(name,msg)=>{if(name===owner){console.log(JSON.stringify({event:"owner_chat",time:Date.now(),text:msg}));session.chat(msg)
+  const command=normalize(msg)
+  const [verb,arg]=command.split(' ')
+  // Keep ordinary sentences such as "Take your time" in the conversation.
+  if(tasks.parse(command)?.error)return
+  if(['take','store','give','craft','equip','eat','place','plan'].includes(verb)&&arg&&
+     !Object.hasOwn(bot.registry.itemsByName||{},arg.toLowerCase().replace(/^minecraft:/,'')))return
+  if(['go','eat','place'].includes(verb)&&! /^(go (-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?|(eat|place) [a-z0-9_]+)$/.test(command))return
+  session.dispatch(command,say)}})
 const input=require('readline').createInterface({input:process.stdin})
 input.on('line',local)
 bot.on('kicked',console.log)

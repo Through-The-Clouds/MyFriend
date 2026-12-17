@@ -6,7 +6,10 @@ function enqueue (queue, data) {
   data.priority = priorities[data.kind] ?? 4
   const i = queue.findIndex(e => e.priority > data.priority)
   queue.splice(i < 0 ? queue.length : i, 0, data)
-  if (queue.length > 200) queue.pop()
+  if (queue.length > 200) {
+    const lowest = queue.at(-1).priority
+    queue.splice(queue.findIndex(e => e.priority === lowest), 1)
+  }
 }
 function diff (before, after) {
   const changes = {}

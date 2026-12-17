@@ -27,6 +27,9 @@ process.argv = ['node', 'join.cjs', '25565', 'Steve']
 require('./join.cjs')
 bot.emit('spawn')
 bot.emit('chat', 'Other', 'follow')
+for (const line of ['Take you time, ChatGPT!', 'give me a moment', 'go ahead', 'take care']) {
+  bot.emit('chat', 'Steve', line)
+}
 assert.equal(messages.length, 0)
 for (const cmd of ['Come', 'follow', ' stop ', 'help']) bot.emit('chat', 'Steve', cmd)
 assert.match(messages[0], /Heading/)
