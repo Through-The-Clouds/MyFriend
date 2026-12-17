@@ -11,6 +11,9 @@ for(const sign of [-1,1]){
  const path=search(bot,end)
  assert(path[1].p.distanceTo(end)>start.distanceTo(end))
  assert(path.at(-1).p.equals(end))
+ const work=search(bot,n=>n.mode==='walk'&&n.p.offset(.5,0,.5).distanceTo(end)<=1)
+ assert(work[1].p.distanceTo(end)>start.distanceTo(end))
+ assert(work.at(-1).p.distanceTo(end)===1)
  assert(!search(bot,end,2))
 }
 console.log('Mirrored detours and node budget passed')

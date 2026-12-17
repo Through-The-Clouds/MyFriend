@@ -5,6 +5,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535 || !owner || owner.toLow
   console.error('Usage: node join.cjs <port> <player>. Your name must differ from ChatGPT')
   process.exit(1)
 }
+const {footing,pace}=require('./mobility.cjs')
 const {pose}=require('./navigate.cjs')
 const bot = require('mineflayer').createBot({
   host:'127.0.0.1',port:port,
@@ -19,6 +20,8 @@ function status(){
 }
 const {pathfinder,Movements,goals}=require('mineflayer-pathfinder')
 bot.loadPlugin(pathfinder)
+const control=bot.setControlState?.bind(bot)
+if(control)bot.setControlState=(key,on)=>control(key,key==='sneak'&&on&&!footing(bot)?false:on)
 let mode='idle', target, deadline, ready=false
 let crouch=false
 function stop(){
@@ -87,7 +90,8 @@ bot.on('physicsTick',()=>{
   }
 })
 bot.on('death',()=>{stop();ready=false})
-bot.on('chat',(name,msg)=>{if(name===owner)run(normalize(msg),say)})
+const session=require('./session.cjs')(bot,owner,()=>mode,stop,run,say,visible)
+bot.on('chat',(name,msg)=>{if(name===owner){console.log(JSON.stringify({event:"owner_chat",time:Date.now(),text:msg}));session.chat(msg);session.dispatch(normalize(msg),say)}})
 const input=require('readline').createInterface({input:process.stdin})
 input.on('line',local)
 bot.on('kicked',console.log)
@@ -99,6 +103,16 @@ function visible(e){
   return !bot.world.raycast(eye,diff.normalize(),diff.norm())
 }
 function local(s){
+  if(session.local(s))return
+  if(s.startsWith('field ')&&mode==='idle'){
+    if(session.blocked())return console.log('Waiting for Survival mode.')
+    const id=generation;mode='field'
+    require('./field.cjs')(bot,s.slice(6),()=>generation===id).then(r=>{console.log(r);session.local('note '+s+' '+r)}).catch(console.error).finally(()=>{if(id===generation)stop()})
+    return
+  }
+  if(s==='snapshot'){console.log(JSON.stringify(require('./sense.cjs')(bot,owner,visible)));return}
+  if(s.startsWith('say ')&&s.slice(4).trim()&&!s.slice(4).trim().startsWith('/'))return say(s.slice(4).trim().slice(0,200))
+  if(s.startsWith("reach ")){const id=bot.registry.blocksByName[s.split(" ")[1]]?.id;if(id)console.log(bot.findBlocks({matching:id,count:12,maxDistance:32}).map(p=>[p.toString(),!!require("./reach.cjs").hit(bot,bot.entity.position,p)]));return}
   s=normalize(s)
   if(s.startsWith("test-route ")&&mode==="idle"){const id=generation;mode="testing";require("./navigate.cjs").navigate(bot,bot.entity.position.clone().set(...s.split(" ").slice(1).map(Number)),()=>id===generation,()=>false).then(console.log).catch(console.error).finally(()=>{if(id===generation)stop()});return}
   if(s.startsWith("preview")){const m=require("./terrain.cjs"),e=ownerEntity(),goal=s.includes(" ")?bot.entity.position.clone().set(...s.split(" ").slice(1).map(Number)):e?.position;const a=goal&&m.search(bot,goal);console.log(a?m.segments(a).map(v=>v.mode+v.cells.map(q=>q.toString())):"No path found.");return}
@@ -113,11 +127,11 @@ function local(s){
     if(e){const r=require('./route.cjs').plan(bot,e.position,{jumpOnly:s==="test-jump"});console.log(bot.entity.position,e.position,r.kind,r.frames?.at(-1).pos,r.reason)}
     return
   }
-  run(s.trim(),console.log)
+  session.dispatch(s.trim(),console.log)
 }
 let moves,generation=0
 const ownerEntity=()=>bot.players[owner]?.entity
-function clearLane(end){
+function clearLane(end,high=false){
   const p=bot.entity.position
   const n=Math.ceil(p.distanceTo(end)*4)||1
   if(Math.abs(end.y-p.y)>.01)return false
@@ -127,37 +141,48 @@ function clearLane(end){
     for(const x of [-.29,.29])for(const z of [-.29,.29]){
       const r=q.offset(x,0,z)
       if(!require('./route.cjs').support(get,r))return false
-      for(const h of [0,.9,1.79]){
+      for(const h of (high?[0,.9,1.79,2.6,3.05]:[0,.9,1.79])){
         const b=get(r.offset(0,h,0))
-        if(!b||moves.blocksToAvoid.has(b.type)||b.shapes.some(a=>b.position.y+a[4]>p.y+.001&&b.position.y+a[1]<p.y+1.8))return false
+        if(!b||moves.blocksToAvoid.has(b.type)||b.shapes.some(a=>b.position.y+a[4]>p.y+.001&&b.position.y+a[1]<p.y+(high?3.06:1.8)))return false
       }
     }
   }
   return true
 }
+let speed
 bot.prependListener('physicsTick',()=>{
+  if(crouch&&!footing(bot)){crouch=false;bot.setControlState('sneak',false)}
   bot.physics.playerHeight=pose(bot)?.6:crouch?1.5:1.8
-  if(moves)moves.allowFreeMotion=!!(mode==='follow'&&target&&target.position.distanceTo(bot.entity.position)<=12&&clearLane(target.position))
+  speed=mode==='follow'&&target?pace(bot,target,crouch,clearLane):null
+  if(moves){
+    moves.allowFreeMotion=!!speed?.straight
+    moves.allowSprinting=!!speed?.sprint
+  }
 })
-const wood=/^(oak|spruce|birch|jungle|acacia|dark_oak|cherry|mangrove)_log$/
+const tasks=require('./items.cjs')
 const items=()=>bot.inventory.items()
 function skill(msg,reply){
   if(['sneak','stand','unsneak'].includes(msg)){
     if(!['idle','follow','come'].includes(mode)){reply('Stop the current action first.');return true}
+    if(msg==='sneak'&&!footing(bot)){reply('No safe footing in the 5x5x5 area.');return true}
     crouch=msg==='sneak'
     bot.setControlState('sneak',crouch)
     reply(crouch?'Sneaking. I can still follow you.':'Standing.')
     return true
   }
-  if(msg==='help'){reply('position, observe, come, follow, stop, jump, sprint-jump, sneak, stand, unsneak, inventory, collect, craft, give, quit');return true}
+  if(msg==='help'){reply('position, observe, come, follow, stop, jump, sprint-jump, sneak, stand, unsneak, inventory, plan <item>, find <block>, collect/craft/give/equip/store/take <id> [count], go, eat, sleep, place, pause, resume, finish, quit');return true}
   if(msg==='inventory'){reply(items().map(i=>i.name+' x'+i.count).join(', ').slice(0,210)||'Inventory is empty.');return true}
-  if(!['jump','sprint-jump','collect','craft','give'].includes(msg))return false
+  const task=tasks.parse(msg)
+  if(task?.error){reply(task.error);return true}
+  const extra=/^(go |place |eat |sleep$)/.test(msg)
+  if(!extra&&!task&&!['jump','sprint-jump'].includes(msg))return false
   if(mode!=='idle'){reply('Busy: '+mode+'. Type stop first.');return true}
   stop()
   mode=msg
   const id=generation
   const active=()=>id===generation
   async function act(){
+    if(extra)return require("./survival.cjs")(bot,msg,active)
     const p=bot.entity.position.clone(),e=ownerEntity()
     if(msg==='jump'||msg==='sprint-jump'){
       const sprint=msg==='sprint-jump'
@@ -191,36 +216,16 @@ function skill(msg,reply){
       }
       return 'Peak rise '+peak.toFixed(1)+' blocks, horizontal distance '+bot.entity.position.xzDistanceTo(p).toFixed(1)+' blocks'
     }
-    if(msg==='collect'){
-      const log=bot.findBlocks({matching:b=>wood.test(b.name),maxDistance:5,count:32}).map(v=>bot.blockAt(v))
-        .find(b=>bot.canDigBlock(b)&&bot.canSeeBlock(b)&&bot.findBlock({point:b.position,maxDistance:4,matching:l=>l.name===b.name.replace('_log','_leaves')&&!l.getProperties().persistent}))
-      if(!log)return 'No reachable log near natural leaves. Move closer to a tree.'
-      const count=()=>items().filter(i=>i.name===log.name).reduce((n,i)=>n+i.count,0)
-      const before=count()
-      await bot.dig(log,true,'raycast')
-      await bot.waitForTicks(18)
-      return count()>before?'Picked up '+log.name:'No inventory gain. Check the ground for drops.'
-    }
-    if(msg==='craft'){
-      const log=items().find(i=>wood.test(i.name))
-      if(!log)return 'No logs in inventory.'
-      const name=log.name.replace('_log','_planks')
-      const recipe=bot.recipesFor(bot.registry.itemsByName[name].id,null,1,null).find(r=>r.delta.some(i=>i.id===log.type&&i.count<0))
-      if(!recipe)return 'No available recipe.'
-      await bot.craft(recipe,1)
-      return 'Crafted '+name+' x4'
-    }
-    const stack=items().find(i=>i.name.endsWith('_planks'))
-    if(!stack)return 'No planks in inventory.'
-    if(!e||!visible(e)||e.position.distanceTo(p)>3)return 'Stand in sight within 3 blocks.'
-    await bot.lookAt(e.position.offset(0,1,0),true)
-    if(!active()||ownerEntity()!==e||e.position.distanceTo(bot.entity.position)>3)return 'Delivery cancelled.'
-    const n=Math.min(4,stack.count)
-    await bot.toss(stack.type,null,n)
-    return 'Tossed '+n+' planks toward you.'
+    return tasks.execute(bot,task,active,ownerEntity,visible,reply)
   }
   act().then(result=>{if(active()&&result)reply(result)}).catch(err=>{console.error(err);if(active())reply('Action failed: '+err.message.slice(0,100))}).finally(()=>{if(active())stop()})
   return true
 }
 
 bot.on('physicsTick',()=>{if(crouch&&mode!=='come')bot.setControlState('sneak',true)})
+
+bot.on('physicsTick',()=>{
+  if(mode!=='follow'||!speed)return
+  if(!speed.sprint||speed.straight)bot.setControlState('sprint',speed.sprint&&bot.getControlState('forward'))
+  if(speed.straight)bot.setControlState('jump',speed.jump&&clearLane(target.position,true)&&bot.getControlState('forward'))
+})

@@ -6,6 +6,14 @@ Play Minecraft Java Edition with a companion that runs on your computer. Type `c
 
 This repository is a fork of Mineflayer. The [companion](myfriend/) uses the npm release of Mineflayer. See the [upstream documentation](docs/README.md) for the library itself.
 
+## v1.1 timed survival
+
+From myfriend run `MYFRIEND_WORLD="world name" npm start -- 25565 PlayerName`. Switch the companion to Survival and type `begin 900` in the terminal for 900 seconds. In chat, use `pause` to interrupt a task, `resume` to retry follow, come or collection, and `finish` to leave early. The timer continues during pauses. Try `go x y z`, `place torch`, `eat bread` or `sleep`.
+
+The local controller drains the queue with `events`, reads state with `snapshot` and replies with `say Hello!`. Conversation and short-term planning require an active Codex session. Node alone provides skills, events and basic defense. Tasks and notes are saved under myfriend/data. Chat appears in the terminal and chat events stay out of the journal. Recheck the game mode after reconnecting.
+
+Use `state` for full telemetry and `delta` for changes since the last read. Inventory entries report new totals, with null for removed items. `events` prioritizes threats and chat in a 200-entry queue. `memory` shows landmarks by world and dimension. Use a unique MYFRIEND_WORLD per save. Landmarks can go stale. Automatic collection skips recorded companion placements. Low air or lava triggers an attempt to surface. Close threats can interrupt tasks. Arm swings indicate motion only. Furnace reminders use estimated times.
+
 ## Join your first world
 
 Tested with Minecraft Java 1.20.1, Fabric, and Node.js 24. Run Minecraft and Codex on the same computer. The bot connects to `127.0.0.1` as the offline player `ChatGPT`. The host must accept that identity. Use a trusted LAN because a player name alone cannot prove identity.
@@ -60,7 +68,19 @@ Only the player named at launch can issue chat commands. Type one English comman
 | `jump`, `sprint-jump` | Jump in place or sprint-jump toward you |
 | `sneak`, `stand` / `unsneak` | Start or stop sneaking |
 | `collect`, `craft`, `give` | Harvest one nearby log, craft a batch of planks, or toss up to four planks toward you |
+| `plan iron_pickaxe` | Preview dependencies and check nearby resources without changing inventory |
+| `craft iron_pickaxe` | Gather missing inputs, smelt raw iron in a fueled furnace and craft at a table |
+| `find iron_ore` | Report up to three loaded matches within 32 blocks, including hidden ore |
+| `collect oak_log 4` | Approach reachable blocks within 20 blocks, pick tools and attempt pickup. Counts blocks mined |
+| `craft stick 8` | Make at least eight sticks in whole batches. Look for a table within 20 blocks if needed |
+| `equip stone_pickaxe` | Hold an inventory item |
+| `give cobblestone 16` | Approach the owner and toss items. Pickup is not guaranteed |
+| `store coal 4`, `take coal 4` | Deposit into or withdraw from the nearest accessible regular chest or barrel within 12 blocks |
 | `quit` | Disconnect |
+
+Use Java block or item IDs. Counts with explicit IDs default to 1 and accept 1–64.  Collection does not tunnel, but matching blocks in builds can be mined. Check nearby builds and containers first. `stop` cancels pending actions without undoing completed ones.
+
+Follow speed depends on distance and hunger. Sneaking requires footing in a 5×5×5 region centered underfoot on its top layer. Crafting can source logs, planks, sticks, cobblestone, raw iron and iron ingots. Provide a suitable non-Silk Touch pickaxe, a fueled furnace with empty input and output slots, a table and accessible resources. Chests are not searched for supplies. Check the furnace after interruptions.
 
 ## Troubleshooting and limits
 
