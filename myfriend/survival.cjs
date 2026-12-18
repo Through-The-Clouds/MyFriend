@@ -1,12 +1,19 @@
 const {Vec3}=require('vec3')
 async function action(bot,msg,active){
  const [verb,key,...args]=msg.split(' ')
- if(verb==='go'){
+ if(verb==='guard'){
+  const shield=bot.inventory.items().find(i=>i.name==='shield')
+  if(!shield)return 'Missing shield.'
+  await bot.equip(shield,'off-hand')
+  return 'Shield equipped.'
+ }
+ if(verb==='shelter')return require('./adaptive.cjs').shelter(bot,key,active)
+ if(verb==='go'||verb==='adapt'){
   const xyz=[key,...args].map(Number)
   if(xyz.length!==3||!xyz.every(Number.isFinite))return 'Use go x y z'
   const q=new Vec3(...xyz)
   if(q.distanceTo(bot.entity.position)>96)return 'Too far.'
-  return require('./navigate.cjs').navigate(bot,q,active,()=>false)
+  return require('./adaptive.cjs').travel(bot,q,active,()=>false,verb==='adapt')
  }
  if(verb==='sleep'){
   if(bot.game.dimension!=='overworld')return 'Cannot sleep here.'

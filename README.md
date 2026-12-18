@@ -6,11 +6,11 @@ Play Minecraft Java Edition with a companion that runs on your computer. Type `c
 
 This repository is a fork of Mineflayer. The [companion](myfriend/) uses the npm release of Mineflayer. See the [upstream documentation](docs/README.md) for the library itself.
 
-## v1.1 timed survival
+## v1.2 timed survival
 
 From myfriend run `MYFRIEND_WORLD="world name" npm start -- 25565 PlayerName`. Switch the companion to Survival and type `begin 900` in the terminal for 900 seconds. In chat, use `pause` to interrupt a task, `resume` to retry follow, come or collection, and `finish` to leave early. The timer continues during pauses. Try `go x y z`, `place torch`, `eat bread` or `sleep`.
 
-The local controller drains the queue with `events`, reads state with `snapshot` and replies with `say Hello!`. Conversation and short-term planning require an active Codex session. Node alone provides skills, events and basic defense. Tasks and notes are saved under myfriend/data. Chat appears in the terminal and chat events stay out of the journal. Recheck the game mode after reconnecting.
+The local controller drains the queue with `events`, reads state with `snapshot` and replies with `say Hello!`. Node selects basic survival tasks locally. Conversation and complex plans require an active Codex session. Tasks and notes are saved under myfriend/data. Chat appears in the terminal and chat events stay out of the journal. Recheck the game mode after reconnecting.
 
 Use `state` for full telemetry and `delta` for changes since the last read. Inventory entries report new totals, with null for removed items. `events` prioritizes threats and chat in a 200-entry queue. `memory` shows landmarks by world and dimension. Use a unique MYFRIEND_WORLD per save. Landmarks can go stale. Automatic collection skips recorded companion placements. Low air or lava triggers an attempt to surface. Close threats can interrupt tasks. Arm swings indicate motion only. Furnace reminders use estimated times.
 
@@ -38,24 +38,28 @@ Start a single-player world, press Esc, and choose **Open to LAN**. Choose port 
 
 Open the cloned MyFriend repository in Codex. Replace Steve and the port in this prompt with your actual player name and LAN port.
 
-> Read README.md and follow “Instructions for Codex” to join my world. My player name is Steve and my LAN port is 25565. Confirm your position after spawning, then wait for my in-game commands. This is a new world. Start without any previous coordinates or tasks.
-
-### 4. Check the connection
-
-When ChatGPT joins, type `position` in game chat. Walk a few blocks away and type `come`. Send `quit` before closing the world. A new conversation cannot automatically take over an old process. Run only one bot with the same name.
+> Read AGENTS.md and README.md. Join my new world and play autonomously for 1800 seconds. My player name is Steve and LAN port is 25565. Confirm your spawn position. Use English in game only. Keep playing when I am silent and prioritize my requests. Use autonomous mode.
 
 ## Instructions for Codex
 
-1. Confirm the exact player name and LAN port. Check for an existing bot process. Run `npm ci` inside `myfriend` on first use or after a lockfile change.
-2. From the repository root, use a persistent terminal with standard input. Substitute the values supplied in the current conversation. Skip the first line if already in the companion directory.
+Read [AGENTS.md](AGENTS.md). Use a persistent terminal with stdin from the repository root. On first use or after lockfile changes, run npm ci inside myfriend. Substitute the requested name, port and duration.
 
-   ```sh
-   cd myfriend
-   node join.cjs 25565 Steve
-   ```
+```sh
+cd myfriend
+MYFRIEND_WORLD=new MYFRIEND_MODE=autonomous MYFRIEND_SECONDS=1800 node join.cjs 25565 Steve
+```
 
-3. Keep the session open. After the online message, send `position` to that process. Report the returned position, health, and distance if available. Wait for in-game state before claiming a successful connection.
-4. Use `observe` and `inventory` for status. The terminal also supports `preview` and `water-route` for route inspection. Wait for clear instructions before harvesting or dropping items. Send `quit` and confirm exit before changing worlds.
+Verify Survival mode, `position`, `state` and the SESSION timer. Stay active, read `events`, `delta` and `brain`, and replan after each result or failure. Keep playing through silence. Confirm exit before changing worlds. Without MYFRIEND_SECONDS use `begin 1800` in the terminal. Each `new` creates fresh memory. To revisit, use the original world key from the session.
+
+| Mode | Behavior |
+|---|---|
+| autonomous | Timed default. Gathering, crafting, lighting, food and local scouting |
+| command | Wait for instructions with basic defense |
+| persona | Autonomous play with role preferences and tone |
+
+Replace the mode in the example with `MYFRIEND_MODE=persona MYFRIEND_PERSONA=watchful`. Profiles include default, builder, explorer and watchful. For custom play set `MYFRIEND_PERSONA_FILE` to a local JSON matching [this example](myfriend/personas/default.json). Use weights between 0 and 1. Active Codex supplies the voice. Mood resets each session. Intentions and changes are logged locally.
+
+`stop` or `pause` holds planning and combat until `resume`. The timer and emergency surfacing continue. Owner tasks preempt automatic work. `adapt x y z` enables digging, bridging and pillar jumps. In autonomous and persona modes `come` and `go` also try this after normal navigation fails. Building detection is limited. Set `MYFRIEND_TERRAIN=off` to disable terrain edits by navigation. Collection and building can still modify the world. `guard` equips a shield. `shelter birch_planks` attempts an open-doorway hut on level ground using 23 matching planks. Interrupted builds remain in place.
 
 ## In-game commands
 

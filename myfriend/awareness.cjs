@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const { Vec3 } = require('vec3')
 
-const priorities = { emergency: 0, hurt: 1, danger: 1, death: 0, mode: 0, chat: 2, sound: 1, owner: 3, result: 3, idle: 3, due: 3 }
+const priorities = { emergency: 0, separated: 2, decision_needed: 3, mood: 3, hurt: 1, danger: 1, death: 0, mode: 0, chat: 2, sound: 1, owner: 3, result: 3, idle: 3, due: 3 }
 function enqueue (queue, data) {
   data.priority = priorities[data.kind] ?? 4
   const i = queue.findIndex(e => e.priority > data.priority)

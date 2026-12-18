@@ -3,6 +3,7 @@ const {hit}=require('./reach.cjs')
 module.exports=async(bot,line,alive)=>{
  const [op,key,...args]=line.split(' ')
  const p=bot.entity.position
+ if(op==="woods")return bot.findBlocks({matching:bot.registry.blocksArray.filter(b=>b.name.endsWith("_log")).map(b=>b.id),maxDistance:100,count:6}).map(v=>[bot.blockAt(v).name,v.toArray()])
  if(op==="spawn"&&bot.game.dimension==="overworld"){const b=bot.findBlock({matching:b=>b.name.endsWith("_bed"),maxDistance:3});if(b&&hit(bot,p,b.position)){await bot.activateBlock(b);return b.position.toString()}return "No bed"}
  if(op==="status")return [bot.game.gameMode,bot.health,bot.food,bot.entity.position.toString()]
  if(op==="animals")return Object.values(bot.entities).filter(e=>e!==bot.entity&&e.type!=="object").map(e=>[e.name,e.position.floored().toArray()]).slice(0,16)

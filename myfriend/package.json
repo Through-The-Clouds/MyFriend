@@ -5,11 +5,11 @@
     "prismarine-physics": "^1.11.1"
   },
   "scripts": {
-    "test": "node test-route.cjs && node test-tunnel.cjs && node test-course.cjs && node test-four.cjs && node test-exit.cjs && node test-air.cjs && node test-swim.cjs && node test-terrain.cjs && node test-commands.cjs && node test-items.cjs && node test-reach.cjs && node test-production.cjs && node test-workflow.cjs && node test-session.cjs && node test-awareness.cjs",
+    "test": "node test-route.cjs && node test-tunnel.cjs && node test-course.cjs && node test-four.cjs && node test-exit.cjs && node test-air.cjs && node test-swim.cjs && node test-terrain.cjs && node test-commands.cjs && node test-items.cjs && node test-reach.cjs && node test-production.cjs && node test-workflow.cjs && node test-session.cjs && node test-awareness.cjs && node test-v12.cjs && node test-loop.cjs",
     "postinstall": "node fix-water.cjs",
     "start": "node join.cjs"
   },
   "name": "myfriend-lan",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true
 }

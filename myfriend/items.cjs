@@ -104,21 +104,26 @@ async function execute (bot,cmd,active,player,visible,report=()=>{}) {
       check()
       if(bot.blockAt(p)?.type===b.type){reason='Block unchanged.';break}
       done++
-      const drop=bot.nearestEntity(e=>e.name==='item'&&e.position.distanceTo(p.offset(.5,.5,.5))<2)
+      const expected=new Set([cmd.output,b.name,...(b.drops||[]).map(id=>bot.registry.items?.[id]?.name)].filter(Boolean))
+      const overrides={stone:'cobblestone',iron_ore:'raw_iron',deepslate_iron_ore:'raw_iron',coal_ore:'coal',grass_block:'dirt',copper_ore:'raw_copper',diamond_ore:'diamond'}
+      if(overrides[b.name])expected.add(overrides[b.name])
+      const picked=()=>[...expected].some(k=>have(k)>total(before,k))
+      const drop=!picked()&&bot.nearestEntity(e=>e.name==='item'&&e.position.distanceTo(p.offset(.5,.5,.5))<3&&
+        (!e.getDroppedItem?.()||expected.has(e.getDroppedItem().name)))
       if(drop&&drop.position.distanceTo(pos())<7){
         const goal=drop.position.floored().offset(.5,0,.5)
         if(search(bot,goal,300))await move(goal)
       }
       await bot.waitForTicks(10)
       check()
-      for(let wait=0;wait<4&&!items().some(i=>have(i.name)>total(before,i.name));wait++){
+      for(let wait=0;wait<4&&!picked();wait++){
         await bot.waitForTicks(5)
         check()
       }
       let gained=false
       for(const key of new Set(items().map(i=>i.name))){
         const delta=have(key)-total(before,key)
-        if(delta>0){gains.set(key,(gains.get(key)||0)+delta);gained=true}
+        if(delta>0&&expected.has(key)){gains.set(key,(gains.get(key)||0)+delta);gained=true}
       }
       if(!gained){reason='No pickup confirmed.';break}
     }
@@ -165,7 +170,16 @@ async function execute (bot,cmd,active,player,visible,report=()=>{}) {
       if(table?.name!=='crafting_table')return 'Need a reachable crafting table within 20 blocks.'
     }
     const batches=Math.ceil(count/recipe.result.count)
-    for(let n=0;n<batches;n++){check();await bot.craft(recipe,1,table)}
+    for(let n=0;n<batches;n++){
+      check()
+      const prior=have(name)
+      await bot.craft(recipe,1,table)
+      for(let i=0;i<8&&have(name)<prior+recipe.result.count;i++){
+        check()
+        await bot.waitForTicks(3)
+      }
+      if(have(name)<prior+recipe.result.count)return 'Unconfirmed inventory change: '+name+' '+(have(name)-before)
+    }
     return 'Inventory change: '+name+' '+(have(name)-before)
   }
   if(verb!=='take'&&before<count)return 'Only '+before+' '+name+' available.'

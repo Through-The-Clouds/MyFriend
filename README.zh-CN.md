@@ -6,11 +6,11 @@
 
 本仓库是 Mineflayer 的 Fork。联机程序和测试在 [myfriend/](myfriend/)，依赖 npm 发布的 Mineflayer。原项目说明见 [Mineflayer 文档](docs/README.md)。
 
-## v1.1 限时生存
+## v1.2 限时生存
 
 在 myfriend 目录运行 `MYFRIEND_WORLD="世界名" npm start -- 25565 玩家名`，确认伙伴处于生存模式后在终端输入 `begin 900`。计时单位为秒。玩家可在聊天栏用 `pause` 暂停任务、`resume` 重试跟随、靠近或采集，用 `finish` 提前退出。暂停不会冻结计时。新动作包括 `go x y z`、`place torch`、`eat bread` 和 `sleep`。
 
-本地控制端用 `events` 读取并清空事件队列，用 `snapshot` 查看状态，靠 `say Hello!` 回复。自然对话与主动规划需要 Codex 在本次会话中持续处理。单独运行 Node 只提供技能、事件和基础防御。任务与笔记保存在 myfriend/data 下，聊天原文会显示在终端，聊天事件不写入日志。重连后需重新确认模式。
+本地控制端用 `events` 读取并清空事件队列，用 `snapshot` 查看状态，靠 `say Hello!` 回复。Node 能自主选择基础生存任务。自然对话和复杂规划需要活跃的 Codex 会话。任务与笔记保存在 myfriend/data 下，聊天原文会显示在终端，聊天事件不写入日志。重连后需重新确认模式。
 
 终端输入 `state` 读取状态，`delta` 读取自上次观察以来的变化。背包数字是新总量，null 表示该物品已用完。`events` 优先返回危险和聊天，最多保留 200 条。`memory` 读取按世界和维度保存的地标。请为每个世界使用不同的 MYFRIEND_WORLD。地标可能过期，已记录的伙伴建筑在自动采集时受保护。缺氧或接触岩浆时会尝试上浮，近距离威胁会中断任务。挥手只表示动作，熔炉提醒是时间估计。
 
@@ -38,24 +38,28 @@ npm ci
 
 在 Codex 中打开克隆的 MyFriend 仓库。复制下面这段话，把 Steve 和端口换成游戏中的实际值。每次换存档都可以开新对话重用它。
 
-> 请阅读仓库根目录的 README.zh-CN.md，按照「给 Codex 的接入步骤」加入我的世界。我的游戏名是 Steve，局域网端口是 25565。确认出生后告诉我你的位置，等待我的游戏内指令。这是一个新存档，不沿用旧世界的坐标和任务。
-
-### 4. 确认联机
-
-看到 ChatGPT 加入后，在游戏聊天栏发送 `position`，再走到几格外发送 `come`。结束前发送 `quit`，再关闭世界。新对话不会自动接管旧进程，避免同时启动两个同名角色。
+> 请阅读 AGENTS.md 和 README.zh-CN.md。加入我的新世界并自主生存 1800 秒。我叫 Steve，端口 25565。出生后确认位置。只在游戏里用英文交流。我沉默时继续行动，优先响应我的指令。本局使用 autonomous 模式。
 
 ## 给 Codex 的接入步骤
 
-1. 确认玩家提供了大小写准确的游戏名和端口。在仓库根目录进入 `myfriend`。检查是否已有机器人进程。首次运行或锁文件变化后执行 `npm ci`。
-2. 用支持持续运行和标准输入的终端启动以下命令。用本次对话给出的值替换示例参数。若已在子目录，跳过 cd。
+读取 [AGENTS.md](AGENTS.md)。在仓库根目录打开带标准输入的持久终端。首次使用或锁文件变化后，先在 myfriend 目录运行 npm ci。将下面的名字、端口和时长换成玩家提供的值。
 
-   ```sh
-   cd myfriend
-   node join.cjs 25565 Steve
-   ```
+```sh
+cd myfriend
+MYFRIEND_WORLD=new MYFRIEND_MODE=autonomous MYFRIEND_SECONDS=1800 node join.cjs 25565 Steve
+```
 
-3. 保留终端会话。看到上线提示后，通过同一进程的标准输入发送一行 `position`，根据实际返回的坐标、生命值和距离报告状态。只有进程启动、没有收到游戏状态时，不要宣称已加入。
-4. 游戏内指令由本地程序处理。Codex 可通过同一终端发送 `observe`、`inventory`、`preview`、`water-route` 读取当前世界信息。切换世界前先发送 `quit`，确认进程退出。不要在目标不明确时自行采集或丢弃物品。
+进入生存模式后检查 `position`、`state` 和 SESSION 计时输出。保持当前对话运行，持续读取 `events`、`delta` 和 `brain`。每次任务结束或失败就重新决策。玩家沉默时继续正常游玩，切换存档前确认进程已退出。未设置秒数时在终端输入 `begin 1800` 开始。每次使用 `new` 都新建世界记忆，重访时改用上次 SESSION 输出的世界目录对应的原始名称。
+
+| 模式 | 用途 |
+|---|---|
+| autonomous | 默认限时模式。采集、合成、照明、进食和短距离探索 |
+| command | 只响应指令并保留基础防御 |
+| persona | 自主模式加人格权重和角色语气 |
+
+使用 `MYFRIEND_MODE=persona MYFRIEND_PERSONA=watchful` 替换示例中的模式。内置 default、builder、explorer、watchful。自定义时用 `MYFRIEND_PERSONA_FILE` 指向与 [示例](myfriend/personas/default.json) 同结构的本地 JSON，四个数值为 0 到 1。语气由活跃的 Codex 实现。每局重新计算情绪，意图和变化写入本地日志。
+
+`stop` 或 `pause` 暂停调度与战斗，`resume` 恢复。计时和缺氧、岩浆上浮仍继续。玩家指令可以打断自动任务。`adapt x y z` 使用可挖掘、搭桥和垫脚的寻路；自动模式下 `come` 和 `go` 也会在普通路线失败时尝试。建筑识别有限，在珍贵存档设置 `MYFRIEND_TERRAIN=off` 禁止寻路改造地形，采集和建造仍可改变世界。`guard` 装备盾牌，`shelter birch_planks` 尝试在平地消耗 23 块同种木板搭建留门洞的小屋。中断后保留已放置方块。
 
 ## 游戏内指令
 

@@ -25,6 +25,7 @@ if(control)bot.setControlState=(key,on)=>control(key,key==='sneak'&&on&&!footing
 let mode='idle', target, deadline, ready=false
 let crouch=false
 function stop(){
+  bot.resetAdaptive?.()
   crouch=false
   generation++; moves && (moves.allowFreeMotion=false); if(bot.targetDigBlock)bot.stopDigging()
   mode='idle'
@@ -81,7 +82,7 @@ function run(msg,reply){
     stop();crouch=held;reply(text)
   }
   reply('Heading to your current position.')
-  require("./navigate.cjs").navigate(bot,e.position.clone(),()=>id===generation,()=>crouch)
+  require("./adaptive.cjs").travel(bot,e.position.clone(),()=>id===generation,()=>crouch)
     .then(finish).catch(err=>{console.error(err);finish('Navigation interrupted.')})
 }
 bot.on('physicsTick',()=>{
@@ -91,6 +92,11 @@ bot.on('physicsTick',()=>{
 })
 bot.on('death',()=>{stop();ready=false})
 const session=require('./session.cjs')(bot,owner,()=>mode,stop,run,say,visible)
+if(process.env.MYFRIEND_SECONDS){
+  const seconds=Number(process.env.MYFRIEND_SECONDS)
+  if(!Number.isInteger(seconds)||seconds<1||seconds>86400)throw Error('Invalid session duration')
+  bot.once('spawn',()=>session.local('begin '+seconds))
+}
 bot.on('chat',(name,msg)=>{if(name===owner){console.log(JSON.stringify({event:"owner_chat",time:Date.now(),text:msg}));session.chat(msg)
   const command=normalize(msg)
   const [verb,arg]=command.split(' ')
@@ -98,7 +104,7 @@ bot.on('chat',(name,msg)=>{if(name===owner){console.log(JSON.stringify({event:"o
   if(tasks.parse(command)?.error)return
   if(['take','store','give','craft','equip','eat','place','plan'].includes(verb)&&arg&&
      !Object.hasOwn(bot.registry.itemsByName||{},arg.toLowerCase().replace(/^minecraft:/,'')))return
-  if(['go','eat','place'].includes(verb)&&! /^(go (-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?|(eat|place) [a-z0-9_]+)$/.test(command))return
+  if(['go','adapt','eat','place'].includes(verb)&&! /^((?:go|adapt) (-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?|(eat|place) [a-z0-9_]+)$/.test(command))return
   session.dispatch(command,say)}})
 const input=require('readline').createInterface({input:process.stdin})
 input.on('line',local)
@@ -178,11 +184,11 @@ function skill(msg,reply){
     reply(crouch?'Sneaking. I can still follow you.':'Standing.')
     return true
   }
-  if(msg==='help'){reply('position, observe, come, follow, stop, jump, sprint-jump, sneak, stand, unsneak, inventory, plan <item>, find <block>, collect/craft/give/equip/store/take <id> [count], go, eat, sleep, place, pause, resume, finish, quit');return true}
+  if(msg==='help'){reply('position, observe, come, follow, stop, jump, sprint-jump, sneak, stand, unsneak, inventory, plan <item>, find <block>, collect/craft/give/equip/store/take <id> [count], go, adapt, guard, shelter, eat, sleep, place, pause, resume, finish, quit');return true}
   if(msg==='inventory'){reply(items().map(i=>i.name+' x'+i.count).join(', ').slice(0,210)||'Inventory is empty.');return true}
   const task=tasks.parse(msg)
   if(task?.error){reply(task.error);return true}
-  const extra=/^(go |place |eat |sleep$)/.test(msg)
+  const extra=/^(go |adapt |shelter |guard$|place |eat |sleep$)/.test(msg)
   if(!extra&&!task&&!['jump','sprint-jump'].includes(msg))return false
   if(mode!=='idle'){reply('Busy: '+mode+'. Type stop first.');return true}
   stop()
